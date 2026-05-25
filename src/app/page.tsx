@@ -4,8 +4,10 @@ import Image from "next/image";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import { ArrowUpRight, Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MagneticText } from "@/components/ui/morphing-cursor"
+import gsap from "gsap";
+import ScrollTrigger from "gsap/ScrollTrigger";
 
 const projects = [
   { title: "Tatlong anos", category: "Branding" },
@@ -64,28 +66,32 @@ const projectBgs = [
 
 const projectTextDark = [false, false, false, true, false, false, true, false];
 
-function useScrollReveal() {
+function Reveal({ children, className = "", delay = 0, style }: { children: React.ReactNode; className?: string; delay?: number; style?: React.CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect(); } },
-      { threshold: 0.1 }
+    const el = ref.current;
+    if (!el) return;
+    
+    gsap.fromTo(el, 
+      { opacity: 0, y: 40, filter: "blur(8px)" },
+      {
+        opacity: 1, 
+        y: 0, 
+        filter: "blur(0px)",
+        duration: 1.2,
+        ease: "power3.out",
+        delay: delay / 1000,
+        scrollTrigger: {
+          trigger: el,
+          start: "top 85%",
+          toggleActions: "play none none reverse"
+        }
+      }
     );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, visible };
-}
+  }, [delay]);
 
-function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
-  const { ref, visible } = useScrollReveal();
   return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"} ${className}`}
-      style={{ transitionDelay: visible ? `${delay}ms` : "0ms" }}
-    >
+    <div ref={ref} className={className} style={{ willChange: "opacity, transform, filter", ...style }}>
       {children}
     </div>
   );
@@ -97,13 +103,14 @@ function ProjectCard({ title, category, img }: { title: string; category: string
       <div className="group cursor-pointer" data-testid={`card-project-${title}`}>
         {/* Image container — light gray bg, rounded, grayscale */}
         <div
-          className="overflow-hidden rounded-xl mb-3"
+          className="overflow-hidden rounded-xl mb-3 relative"
           style={{ backgroundColor: "#EBEBEB", aspectRatio: "4/3.2" }}
         >
           <img
             src={img}
             alt={title}
-            className="w-full h-full object-cover grayscale group-hover:scale-105 transition-transform duration-500"
+            className="absolute w-full h-[120%] object-cover grayscale group-hover:scale-105 transition-transform duration-500 parallax-img"
+            style={{ top: "-10%" }}
           />
         </div>
         {/* Caption: Title — Category */}
@@ -128,8 +135,66 @@ function ProjectCard({ title, category, img }: { title: string; category: string
 }
 
 export default function Home() {
+  const mainRef = useRef<HTMLElement>(null);
+  const projectsRevealRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    
+    const ctx = gsap.context(() => {
+      // Circle Reveal Transition for Projects Section
+      if (projectsRevealRef.current) {
+        // Initial state for the circle
+        gsap.set(projectsRevealRef.current, { clipPath: "circle(5px at 50% 50%)" });
+        
+        ScrollTrigger.create({
+          trigger: projectsRevealRef.current,
+          start: "top top",
+          end: "+=120%", // Pin for 1.2x viewport height
+          pin: true,
+          animation: gsap.to(projectsRevealRef.current, {
+            clipPath: "circle(150vw at 50% 50%)",
+            ease: "none",
+          }),
+          scrub: true,
+        });
+      }
+
+      // Parallax Effects for Images
+      gsap.utils.toArray('.parallax-img').forEach((img: any) => {
+        gsap.to(img, {
+          yPercent: 15,
+          ease: "none",
+          scrollTrigger: {
+            trigger: img.closest('.group'),
+            start: "top bottom",
+            end: "bottom top",
+            scrub: true,
+          }
+        });
+      });
+
+      // Parallax Effects for Texts (Headings, floating text)
+      gsap.utils.toArray('.parallax-text').forEach((txt: any) => {
+        gsap.to(txt, {
+          yPercent: -20,
+          ease: "none",
+          scrollTrigger: {
+            trigger: txt.parentElement,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: true,
+          }
+        });
+      });
+      
+    }, mainRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <main style={{ backgroundColor: "#FDFDFD", color: "#1D1F22" }} className="min-h-screen overflow-x-hidden">
+    <main ref={mainRef} style={{ backgroundColor: "#FDFDFD", color: "#1D1F22" }} className="min-h-screen overflow-x-hidden">
       <Navbar />
       <HeroSection />
 
@@ -141,7 +206,7 @@ export default function Home() {
 
             {/* FOUNDER text — section-level, 75vw wide, just above model's head */}
             <div
-              className="absolute select-none pointer-events-none"
+              className="absolute select-none pointer-events-none parallax-text"
               aria-hidden
               style={{left: 50, width: "75vw", zIndex: 2 }}
             >
@@ -323,7 +388,7 @@ export default function Home() {
         </section>
             
       {/* ── PROJECTS ── */}
-      <section id="projects" className="relative overflow-hidden pt-10 pb-20" style={{ backgroundColor: "#FDFDFD" }} data-testid="section-projects">
+      <section ref={projectsRevealRef} id="projects" className="relative overflow-hidden pt-10 pb-20" style={{ backgroundColor: "#FDFDFD" }} data-testid="section-projects">
 
         {/* Vertical grid lines */}
         <div className="absolute inset-0 pointer-events-none select-none" aria-hidden>
@@ -472,7 +537,7 @@ export default function Home() {
       
       <section id="awards" className="py-24 relative overflow-hidden" style={{ backgroundColor: "#0A0A0A" }} data-testid="section-awards">
         {/* Giant ghosted "awards" — light stroke on black */}
-        <div className="overflow-hidden pointer-events-none select-none mb-2" aria-hidden>
+        <div className="overflow-hidden pointer-events-none select-none mb-2 parallax-text" aria-hidden>
           <span
             className="font-black block"
             style={{
