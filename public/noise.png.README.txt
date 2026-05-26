@@ -1,0 +1,4 @@
+/*
+  Add this PNG to your public/ directory for a subtle noise overlay.
+  You can generate a seamless noise texture using online tools like https://transparenttextures.com/ or https://noisetexturegenerator.com/
+*/
